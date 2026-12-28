@@ -99,19 +99,21 @@ data_weekly <- data_weekly_raw %>%
         opponent_points,
     )
 
-shuffle_resampled_weekly <- purrr::map(
-    seq_len(1000),
-    ~ data_weekly %>%
-        dplyr::group_by(season, team_id) %>%
-        dplyr::mutate(sample_week = sample(sample_week)) %>%
-        dplyr::ungroup() %>%
-        dplyr::mutate(
-            sample_index = .x,
-        )
-) %>% purrr::list_rbind()
+# shuffle_resampled_weekly <- purrr::map(
+#     seq_len(1000),
+#     ~ data_weekly %>%
+#         dplyr::group_by(season, team_id) %>%
+#         dplyr::mutate(sample_week = sample(sample_week)) %>%
+#         dplyr::ungroup() %>%
+#         dplyr::mutate(
+#             sample_index = .x,
+#         )
+# ) %>% purrr::list_rbind()
 
 
-data_shuffled = shuffle_resampled_weekly %>%
+
+data_shuffled = data_weekly %>%
+    dplyr::mutate(sample_index = 0) %>%
     dplyr::group_by(sample_index, season, team_id) %>%
     dplyr::arrange(sample_week) %>%
     dplyr::mutate(

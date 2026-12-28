@@ -5,6 +5,7 @@ set.seed(2018)
 
 data_schedules = cfbfastR::load_cfb_schedules(2014:2026)
 data_weekly_raw <- cfbfastR::load_espn_cfb_adv_team(2014:2026)
+data_weekly_sit <- cfbfastR::load_espn_cfb_adv_situational(2014:2026)
 
 
 valid_games = data_schedules %>%
@@ -49,8 +50,10 @@ data_weekly <- data_weekly_raw %>%
         scrimmage_plays,
         total_off_yards,
     ) %>%
+    dplyr::inner_join(data_weekly_sit %>% dplyr::select(game_id, pos_team_id, EPA_success_offense = EPA_success), by = c("game_id", "pos_team_id")) %>%
     dplyr::group_by(game_id) %>%
     dplyr::mutate(
+        EPA_success_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$EPA_success_offense[2], dplyr::cur_data()$EPA_success_offense[1]),
         EPA_overall_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$EPA_overall_offense[2], dplyr::cur_data()$EPA_overall_offense[1]),
         scrimmage_plays_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$scrimmage_plays[2], dplyr::cur_data()$scrimmage_plays[1]),
         total_def_yards = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$total_off_yards[2], dplyr::cur_data()$total_off_yards[1])
@@ -83,10 +86,12 @@ data_weekly <- data_weekly_raw %>%
         team_group,
 
         team_total_EPA = EPA_overall_offense,
+        team_success_plays = EPA_success_offense,
         team_scrimmage_plays = scrimmage_plays,
         team_total_yards = total_off_yards,
 
         opponent_total_EPA = EPA_overall_defense,
+        opponent_success_plays = EPA_success_defense,
         opponent_total_yards = total_def_yards,
         opponent_scrimmage_plays = scrimmage_plays_defense,
 
@@ -120,9 +125,11 @@ data_shuffled = shuffle_resampled_weekly %>%
         # metrics
         TEPA_margin = cumsum(team_total_EPA) - cumsum(opponent_total_EPA),
         EPAplay_margin = (cumsum(team_total_EPA) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_total_EPA) / cumsum(opponent_scrimmage_plays)),
+        success_margin = (cumsum(team_success_plays) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_success_plays) / cumsum(opponent_scrimmage_plays)),
         yardsplay_margin = (cumsum(team_total_yards) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_total_yards) / cumsum(opponent_scrimmage_plays)),
         pointsgame_margin = (team_total_points / sample_week) - (opponent_total_points / sample_week),
         points_ratio = team_total_points / (opponent_total_points + team_total_points),
+        success_ratio = team_success_plays / (opponent_success_plays + team_success_plays),
         team_win_pct = team_total_wins / sample_week,
 
         # future metrics
@@ -150,9 +157,11 @@ data_shuffled = shuffle_resampled_weekly %>%
         # metrics
         TEPA_margin,
         EPAplay_margin,
+        success_margin,
         yardsplay_margin,
         pointsgame_margin,
         points_ratio,
+        success_ratio,
         team_win_pct,
 
         # targets
@@ -164,8 +173,10 @@ data_shuffled = shuffle_resampled_weekly %>%
 metrics = c(
     "TEPA_margin",
     "EPAplay_margin",
+    "success_margin",
     "yardsplay_margin",
     "pointsgame_margin",
+    "success_ratio",
     "points_ratio",
     "team_win_pct"
 )
@@ -210,8 +221,10 @@ overall = summary_info %>%
             metric == "TEPA_margin" ~ "Total EPA Margin",
             metric == "pointsgame_margin" ~ "Pts/Game Margin",
             metric == "points_ratio" ~ "Pts Ratio",
+            metric == "success_ratio" ~ "Success Ratio",
             metric == "yardsplay_margin" ~ "Yds/Play Margin",
-            metric == "team_win_pct" ~ "Win %"
+            metric == "team_win_pct" ~ "Win %",
+            metric == "success_margin" ~ "Success %"
         ),
         target_title = dplyr::case_when(
             target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",

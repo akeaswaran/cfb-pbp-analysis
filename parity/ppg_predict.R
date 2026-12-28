@@ -121,8 +121,7 @@ data_shuffled = shuffle_resampled_weekly %>%
         TEPA_margin = cumsum(team_total_EPA) - cumsum(opponent_total_EPA),
         EPAplay_margin = (cumsum(team_total_EPA) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_total_EPA) / cumsum(opponent_scrimmage_plays)),
         yardsplay_margin = (cumsum(team_total_yards) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_total_yards) / cumsum(opponent_scrimmage_plays)),
-        point_margin = team_total_points - opponent_total_points,
-        avg_point_margin = point_margin / max(sample_week),
+        pointsgame_margin = (team_total_points / sample_week) - (opponent_total_points / sample_week),
         points_ratio = team_total_points / (opponent_total_points + team_total_points),
         team_win_pct = team_total_wins / sample_week,
 
@@ -133,26 +132,11 @@ data_shuffled = shuffle_resampled_weekly %>%
         opponent_future_total_points = sum(opponent_points) - opponent_total_points,
 
         team_future_win_pct = team_future_wins / team_future_weeks,
-        team_future_pts_diff = team_future_total_points - opponent_future_total_points,
-        team_future_avg_pts_diff = team_future_pts_diff / team_future_weeks,
+        team_future_pointsgame_margin = (team_future_total_points / team_future_weeks) - (opponent_future_total_points / team_future_weeks),
         team_future_pts_ratio = team_future_total_points / (team_future_total_points + opponent_future_total_points),
 
-        dplyr::across(c(team_future_win_pct, team_future_pts_ratio, team_future_avg_pts_diff), ~ dplyr::if_else(is.na(.x) | is.nan(.x) | is.infinite(.x), NA_real_, .x))
-
-        # team_through_conference_week = cumsum(conference_game),
-        # team_total_conference_weeks = sum(conference_game),
-        # team_total_conference_wins = cumsum(team_winner & conference_game),
-        # team_future_conference_weeks = team_total_conference_weeks - team_through_conference_week,
-        # team_future_conference_wins = sum(team_winner & conference_game) - team_total_conference_wins,
-        #
-        #
-        # team_future_conference_win_pct = team_future_conference_wins / team_future_conference_weeks,
-        # team_future_conference_total_points = sum(team_points & conference_game) - cumsum(team_points & conference_game),
-        # opponent_future_conference_total_points = sum(opponent_points & conference_game) - cumsum(opponent_points & conference_game),
-        # team_future_conference_pts_diff = team_future_conference_total_points - opponent_future_conference_total_points,
-        # team_future_conference_pts_ratio = team_future_conference_total_points / (team_future_conference_total_points + opponent_future_conference_total_points),
+        dplyr::across(c(team_future_win_pct, team_future_pts_ratio, team_future_pointsgame_margin), ~ dplyr::if_else(is.na(.x) | is.nan(.x) | is.infinite(.x), 0, .x)),
     ) %>%
-    tidyr::fill(team_future_win_pct, team_future_pts_ratio, team_future_avg_pts_diff, .direction = "down") %>%
     dplyr::ungroup() %>%
     dplyr::select(
         season,
@@ -167,13 +151,12 @@ data_shuffled = shuffle_resampled_weekly %>%
         TEPA_margin,
         EPAplay_margin,
         yardsplay_margin,
-        avg_point_margin,
+        pointsgame_margin,
         points_ratio,
         team_win_pct,
 
         # targets
-        team_future_avg_pts_diff,
-        team_future_pts_diff,
+        team_future_pointsgame_margin,
         team_future_pts_ratio,
         team_future_win_pct
     )
@@ -182,13 +165,12 @@ metrics = c(
     "TEPA_margin",
     "EPAplay_margin",
     "yardsplay_margin",
-    "avg_point_margin",
+    "pointsgame_margin",
     "points_ratio",
     "team_win_pct"
 )
 targets = c(
-    "team_future_avg_pts_diff",
-    # "team_future_pts_diff",
+    "team_future_pointsgame_margin",
     "team_future_pts_ratio",
     "team_future_win_pct"
 )
@@ -221,19 +203,18 @@ summary_info = purrr::map2(
 ) %>% purrr::list_rbind()
 
 # overall
-summary_info %>%
+overall = summary_info %>%
     dplyr::mutate(
         metric_title = dplyr::case_when(
             metric == "EPAplay_margin" ~ "EPA/Play Margin",
             metric == "TEPA_margin" ~ "Total EPA Margin",
-            metric == "avg_point_margin" ~ "Pts/Game Margin",
+            metric == "pointsgame_margin" ~ "Pts/Game Margin",
             metric == "points_ratio" ~ "Pts Ratio",
             metric == "yardsplay_margin" ~ "Yds/Play Margin",
             metric == "team_win_pct" ~ "Win %"
         ),
         target_title = dplyr::case_when(
-            target == "team_future_avg_pts_diff" ~ "Future Avg Point Differential",
-            target == "team_future_pts_diff" ~ "Future Total Point Differential",
+            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
             target == "team_future_pts_ratio" ~ "Future Points Ratio",
             target == "team_future_win_pct" ~ "Future Win %"
         )
@@ -277,19 +258,18 @@ conference_info = purrr::map2(
 ) %>% purrr::list_rbind()
 
 # by conference
-conference_info %>%
+by_conference = conference_info %>%
     dplyr::mutate(
         metric_title = dplyr::case_when(
             metric == "EPAplay_margin" ~ "EPA/Play Margin",
             metric == "TEPA_margin" ~ "Total EPA Margin",
-            metric == "avg_point_margin" ~ "Pts/Game Margin",
+            metric == "pointsgame_margin" ~ "Pts/Game Margin",
             metric == "points_ratio" ~ "Pts Ratio",
             metric == "yardsplay_margin" ~ "Yds/Play Margin",
             metric == "team_win_pct" ~ "Win %"
         ),
         target_title = dplyr::case_when(
-            target == "team_future_avg_pts_diff" ~ "Future Avg Point Differential",
-            target == "team_future_pts_diff" ~ "Future Total Point Differential",
+            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
             target == "team_future_pts_ratio" ~ "Future Points Ratio",
             target == "team_future_win_pct" ~ "Future Win %"
         )
@@ -313,7 +293,7 @@ conference_info %>%
         caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
-        color = "Metric Differential"
+        color = "Metric"
     )
 
 # by grouping
@@ -334,19 +314,18 @@ grouping_info = purrr::map2(
     }
 ) %>% purrr::list_rbind()
 
-grouping_info %>%
+by_grouping = grouping_info %>%
     dplyr::mutate(
         metric_title = dplyr::case_when(
             metric == "EPAplay_margin" ~ "EPA/Play Margin",
             metric == "TEPA_margin" ~ "Total EPA Margin",
-            metric == "avg_point_margin" ~ "Pts/Game Margin",
+            metric == "pointsgame_margin" ~ "Pts/Game Margin",
             metric == "points_ratio" ~ "Pts Ratio",
             metric == "yardsplay_margin" ~ "Yds/Play Margin",
             metric == "team_win_pct" ~ "Win %"
         ),
         target_title = dplyr::case_when(
-            target == "team_future_avg_pts_diff" ~ "Future Avg Point Differential",
-            target == "team_future_pts_diff" ~ "Future Total Point Differential",
+            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
             target == "team_future_pts_ratio" ~ "Future Points Ratio",
             target == "team_future_win_pct" ~ "Future Win %"
         )
@@ -370,5 +349,23 @@ grouping_info %>%
         caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
-        color = "Metric Differential"
+        color = "Metric"
     )
+
+
+purrr::walk2(
+    c("overall", "conference", "grouping"),
+    c(overall, by_conference, by_grouping),
+    function (title, plot) {
+        ggplot2::ggsave(
+            plot = plot,
+            device = "png",
+            path = paste0("./results/", Sys.Date()),
+            filename = paste0(title, ".png"),
+            width = 16,
+            height = 9,
+            units = "in"
+        )
+    },
+    .progress = T
+)

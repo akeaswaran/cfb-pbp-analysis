@@ -305,12 +305,12 @@ overall = summary_info %>%
         #     target == "team_future_win_pct" ~ "Future Win %"
         # )
     ) %>%
-    dplyr::group_by(metric_title, target, team_conference) %>%
+    dplyr::group_by(metric_title, target) %>%
     dplyr::mutate(max_corr = max(corr)) %>%
     dplyr::ungroup() %>%
     dplyr::filter(target == "team_future_win_pct") %>%
     ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = metric_title)) +
-    # ggplot2::facet_wrap(vars(target_title)) +
+    ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = metric_title, color = metric_title), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
     ggplot2::scale_x_continuous(breaks = 1:12) +
@@ -521,8 +521,8 @@ by_quality = quality_info %>%
     )
 
 purrr::walk2(
-    c("overall", "conference", "grouping"),
-    c(overall, by_conference, by_grouping),
+    c("overall", "conference", "grouping", "quality"),
+    c(overall, by_conference, by_grouping, by_quality),
     function (title, plot) {
         ggplot2::ggsave(
             plot = plot,

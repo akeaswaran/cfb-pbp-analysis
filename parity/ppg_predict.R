@@ -43,6 +43,26 @@ data_pbp = data_pbp_raw %>%
 
 data_weekly_raw <- cfbfastR::load_espn_cfb_adv_team(2014:2026)
 data_weekly_sit <- cfbfastR::load_espn_cfb_adv_situational(2014:2026)
+data_season_raw <- cfbfastR::load_cfb_ratings(2014:2026)
+
+data_season <- data_season_raw %>%
+    dplyr::group_by(season) %>%
+    dplyr::mutate(
+        net_pctl = dplyr::ntile(adj_net, 100),
+        net_tier = dplyr::case_when(
+            net_pctl <= 25 ~ "Bottom",
+            net_pctl >= 75 ~ "Top",
+            .default = "Mid"
+        )
+    ) %>%
+    dplyr::ungroup() %>%
+    dplyr::select(
+        season,
+        team_id,
+        adj_net,
+        net_pctl,
+        net_tier
+    )
 
 valid_team_games = valid_games %>%
     dplyr::mutate(
@@ -50,6 +70,14 @@ valid_team_games = valid_games %>%
         away_winner = home_points < away_points,
         home_point_diff = home_points - away_points,
         away_point_diff = away_points - home_points
+    ) %>%
+    dplyr::inner_join(data_season %>% dplyr::select(season, team_id, home_tier = net_tier), by = c("season", "home_id" = "team_id")) %>%
+    dplyr::inner_join(data_season %>% dplyr::select(season, team_id, away_tier = net_tier), by = c("season", "away_id" = "team_id")) %>%
+    dplyr::mutate(
+        matchup_quality = dplyr::case_when(
+            home_tier == away_tier ~ "Equal",
+            home_tier != away_tier ~ "Unequal",
+        )
     ) %>%
     nflreadr::clean_homeaway() %>%
     dplyr::mutate(
@@ -60,6 +88,7 @@ valid_team_games = valid_games %>%
             .default = "G5/6"
         )
     )
+
 
 ### Predictiveness analysis
 
@@ -89,7 +118,7 @@ data_weekly <- data_weekly_raw %>%
     dplyr::ungroup() %>%
     dplyr::inner_join(
         valid_team_games %>%
-            dplyr::select(game_id, team_id, team_conference, team_group, conference_game, team_points, opponent_points),
+            dplyr::select(game_id, team_id, team_conference, team_group, matchup_quality, team_tier, conference_game, team_points, opponent_points),
         by = c("game_id", "pos_team_id" = "team_id")
     ) %>%
     dplyr::group_by(season, pos_team_id) %>%
@@ -112,6 +141,8 @@ data_weekly <- data_weekly_raw %>%
         team_name = pos_team,
         team_conference,
         team_group,
+        team_tier,
+        matchup_quality,
 
         team_total_EPA = EPA_overall_offense,
         team_success_plays = success_offense,
@@ -187,6 +218,8 @@ data_shuffled = data_weekly %>%
         team_name,
         team_conference,
         team_group,
+        team_tier,
+        matchup_quality,
 
         # metrics
         TEPA_margin,
@@ -272,6 +305,9 @@ overall = summary_info %>%
         #     target == "team_future_win_pct" ~ "Future Win %"
         # )
     ) %>%
+    dplyr::group_by(metric_title, target, team_conference) %>%
+    dplyr::mutate(max_corr = max(corr)) %>%
+    dplyr::ungroup() %>%
     dplyr::filter(target == "team_future_win_pct") %>%
     ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = metric_title)) +
     # ggplot2::facet_wrap(vars(target_title)) +
@@ -332,9 +368,12 @@ by_conference = conference_info %>%
             target == "team_future_win_pct" ~ "Future Win %"
         )
     ) %>%
+    dplyr::group_by(metric_title, target, team_conference) %>%
+    dplyr::mutate(max_corr = max(corr)) %>%
+    dplyr::ungroup() %>%
     dplyr::filter(target == "team_future_win_pct" & metric == "pointsgame_margin") %>%
     ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = team_conference)) +
-    # ggplot2::facet_wrap(vars(team_conference)) +
+    ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = team_conference, color = team_conference), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
     ggplot2::scale_x_continuous(breaks = 1:12) +
@@ -392,9 +431,12 @@ by_grouping = grouping_info %>%
             target == "team_future_win_pct" ~ "Future Win %"
         )
     ) %>%
+    dplyr::group_by(metric_title, target, team_group) %>%
+    dplyr::mutate(max_corr = max(corr)) %>%
+    dplyr::ungroup() %>%
     dplyr::filter(target == "team_future_win_pct" & metric == "pointsgame_margin") %>%
-    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = team_group)) +
-    # ggplot2::facet_wrap(vars(team_group)) +
+    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = team_group, group = team_group)) +
+    ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = team_group, color = team_group), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
     ggplot2::scale_x_continuous(breaks = 1:12) +
@@ -414,6 +456,69 @@ by_grouping = grouping_info %>%
         color = "Grouping"
     )
 
+
+quality_info = purrr::map2(
+    combinations$metrics,
+    combinations$targets,
+    function(.x, .y) {
+        data_shuffled %>%
+            dplyr::group_by(sample_week, matchup_quality) %>%
+            dplyr::summarize(
+                corr = generate_corr(dplyr::cur_data(), .x, .y)
+            ) %>%
+            dplyr::ungroup() %>%
+            dplyr::mutate(
+                metric = .x,
+                target = .y
+            )
+    }
+) %>% purrr::list_rbind()
+
+by_quality = quality_info %>%
+    dplyr::mutate(
+        metric_title = dplyr::case_when(
+            metric == "EPAplay_margin" ~ "EPA/Play Margin",
+            metric == "TEPA_margin" ~ "Total EPA Margin",
+            metric == "pointsgame_margin" ~ "Pts/Game Margin",
+            metric == "points_ratio" ~ "Pts Ratio",
+            metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
+            metric == "success_ratio" ~ "Success Ratio",
+            metric == "yardsplay_margin" ~ "Yds/Play Margin",
+            metric == "team_win_pct" ~ "Win %",
+            metric == "EPAsuccess_margin" ~ "EPA Success % Margin",
+            metric == "success_margin" ~ "Success % Margin"
+        ),
+        target_title = dplyr::case_when(
+            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
+            target == "team_future_pts_ratio" ~ "Future Points Ratio",
+            target == "team_future_win_pct" ~ "Future Win %"
+        )
+    ) %>%
+    dplyr::filter(target == "team_future_win_pct") %>%
+    dplyr::group_by(metric_title, target, matchup_quality) %>%
+    dplyr::mutate(max_corr = max(corr)) %>%
+    dplyr::ungroup() %>%
+    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, group = metric_title, color = metric_title)) +
+    ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = metric_title, color = metric_title), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
+    ggplot2::geom_line() +
+    ggplot2::facet_wrap(vars(matchup_quality)) +
+    ggplot2::lims(y = c(0, 1)) +
+    ggplot2::scale_x_continuous(breaks = 1:12) +
+    hrbrthemes::theme_modern_rc() +
+    ggplot2::theme(
+        plot.title.position = 'plot',
+        plot.title = ggplot2::element_text(face = 'bold'),
+        strip.text = ggplot2::element_text(color = "white"),
+        axis.title.y = ggtext::element_markdown()
+    ) +
+    ggplot2::labs(
+        title = paste0('Predicting Future Win % using Past PPG Margin'),
+        subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        x = 'Game Week',
+        y = 'Coefficient of Determination (R<sup>2</sup>)',
+        color = "Metric"
+    )
 
 purrr::walk2(
     c("overall", "conference", "grouping"),

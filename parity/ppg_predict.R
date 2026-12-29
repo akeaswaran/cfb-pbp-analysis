@@ -86,12 +86,12 @@ data_weekly <- data_weekly_raw %>%
         team_group,
 
         team_total_EPA = EPA_overall_offense,
-        team_success_plays = EPA_success_offense,
+        team_EPA_success_plays = EPA_success_offense,
         team_scrimmage_plays = scrimmage_plays,
         team_total_yards = total_off_yards,
 
         opponent_total_EPA = EPA_overall_defense,
-        opponent_success_plays = EPA_success_defense,
+        opponent_EPA_success_plays = EPA_success_defense,
         opponent_total_yards = total_def_yards,
         opponent_scrimmage_plays = scrimmage_plays_defense,
 
@@ -127,11 +127,11 @@ data_shuffled = data_weekly %>%
         # metrics
         TEPA_margin = cumsum(team_total_EPA) - cumsum(opponent_total_EPA),
         EPAplay_margin = (cumsum(team_total_EPA) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_total_EPA) / cumsum(opponent_scrimmage_plays)),
-        success_margin = (cumsum(team_success_plays) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_success_plays) / cumsum(opponent_scrimmage_plays)),
+        EPAsuccess_margin = (cumsum(team_EPA_success_plays) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_EPA_success_plays) / cumsum(opponent_scrimmage_plays)),
         yardsplay_margin = (cumsum(team_total_yards) / cumsum(team_scrimmage_plays)) - (cumsum(opponent_total_yards) / cumsum(opponent_scrimmage_plays)),
         pointsgame_margin = (team_total_points / sample_week) - (opponent_total_points / sample_week),
         points_ratio = team_total_points / (opponent_total_points + team_total_points),
-        success_ratio = team_success_plays / (opponent_success_plays + team_success_plays),
+        EPAsuccess_ratio = team_EPA_success_plays / (opponent_EPA_success_plays + team_EPA_success_plays),
         team_win_pct = team_total_wins / sample_week,
 
         # future metrics
@@ -159,11 +159,11 @@ data_shuffled = data_weekly %>%
         # metrics
         TEPA_margin,
         EPAplay_margin,
-        success_margin,
+        EPAsuccess_margin,
         yardsplay_margin,
         pointsgame_margin,
         points_ratio,
-        success_ratio,
+        EPAsuccess_ratio,
         team_win_pct,
 
         # targets
@@ -175,10 +175,10 @@ data_shuffled = data_weekly %>%
 metrics = c(
     "TEPA_margin",
     "EPAplay_margin",
-    "success_margin",
+    "EPAsuccess_margin",
     "yardsplay_margin",
     "pointsgame_margin",
-    "success_ratio",
+    "EPAsuccess_ratio",
     "points_ratio",
     "team_win_pct"
 )
@@ -223,19 +223,20 @@ overall = summary_info %>%
             metric == "TEPA_margin" ~ "Total EPA Margin",
             metric == "pointsgame_margin" ~ "Pts/Game Margin",
             metric == "points_ratio" ~ "Pts Ratio",
-            metric == "success_ratio" ~ "Success Ratio",
+            metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
             metric == "yardsplay_margin" ~ "Yds/Play Margin",
             metric == "team_win_pct" ~ "Win %",
-            metric == "success_margin" ~ "Success %"
+            metric == "EPAsuccess_margin" ~ "EPA Success %"
         ),
-        target_title = dplyr::case_when(
-            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
-            target == "team_future_pts_ratio" ~ "Future Points Ratio",
-            target == "team_future_win_pct" ~ "Future Win %"
-        )
+        # target_title = dplyr::case_when(
+        #     target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
+        #     target == "team_future_pts_ratio" ~ "Future Points Ratio",
+        #     target == "team_future_win_pct" ~ "Future Win %"
+        # )
     ) %>%
+    dplyr::filter(target == "team_future_win_pct") %>%
     ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = metric_title)) +
-    ggplot2::facet_wrap(vars(target_title)) +
+    # ggplot2::facet_wrap(vars(target_title)) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
     ggplot2::scale_x_continuous(breaks = 1:12) +
@@ -247,7 +248,7 @@ overall = summary_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Success using Past Performance'),
+        title = paste0('Predicting Future Win % using Past Performance'),
         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
         caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
@@ -280,8 +281,10 @@ by_conference = conference_info %>%
             metric == "TEPA_margin" ~ "Total EPA Margin",
             metric == "pointsgame_margin" ~ "Pts/Game Margin",
             metric == "points_ratio" ~ "Pts Ratio",
+            metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
             metric == "yardsplay_margin" ~ "Yds/Play Margin",
-            metric == "team_win_pct" ~ "Win %"
+            metric == "team_win_pct" ~ "Win %",
+            metric == "EPAsuccess_margin" ~ "EPA Success %"
         ),
         target_title = dplyr::case_when(
             target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
@@ -336,8 +339,10 @@ by_grouping = grouping_info %>%
             metric == "TEPA_margin" ~ "Total EPA Margin",
             metric == "pointsgame_margin" ~ "Pts/Game Margin",
             metric == "points_ratio" ~ "Pts Ratio",
+            metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
             metric == "yardsplay_margin" ~ "Yds/Play Margin",
-            metric == "team_win_pct" ~ "Win %"
+            metric == "team_win_pct" ~ "Win %",
+            metric == "EPAsuccess_margin" ~ "EPA Success %"
         ),
         target_title = dplyr::case_when(
             target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",

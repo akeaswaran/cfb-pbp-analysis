@@ -1,4 +1,4 @@
-# install.packages(c("DescTools"))
+# install.packages(c("DescTools", "sdvplotR"))
 
 library(cfbfastR)
 library(dplyr)
@@ -151,3 +151,99 @@ valid_team_seasons %>%
     ) %>%
     dplyr::ungroup() %>%
     generate_plot(group = "team_group", smooth = T, y_title = "Gini Coefficient of Total Wins", legend_title = "Group", label_height = 0.36)
+
+
+## plot max R2 vs gini
+conf_data = valid_team_seasons %>%
+    dplyr::filter(season >= 2014) %>%
+    dplyr::group_by(team_conference) %>%
+    dplyr::summarise(
+        gini = DescTools::Gini(total_wins)
+    ) %>%
+    dplyr::ungroup() %>%
+    dplyr::inner_join(
+        conference_info %>%
+            dplyr::filter(target == "team_future_win_pct" & metric == "pointsgame_margin") %>%
+            dplyr::group_by(team_conference) %>%
+            dplyr::summarise(
+                corr = max(corr)
+            ) %>%
+            dplyr::ungroup(),
+        by = "team_conference"
+    ) %>%
+    dplyr::filter(team_conference != "FBS Independents")
+
+conf_model = lm(corr ~ gini, data = conf_data)
+f <- summary(conf_model)$fstatistic
+p_val <- pf(f[1],f[2],f[3],lower.tail=F)
+attributes(p_val) <- NULL
+
+conf_data %>%
+    ggplot2::ggplot(ggplot2::aes(x = gini, y = corr, color = team_conference, label = team_conference, group = "all")) +
+    ggplot2::geom_point() +
+    ggplot2::geom_text() +
+    ggplot2::geom_smooth(method = "lm") +
+    ggplot2::annotate("text", x = 0.23, y = 0.45, label = paste0("R2: ", round(summary(conf_model)$r.squared, 2), ", p-value: ", round(p_val, 5)), color = "#e0e0e0") +
+    hrbrthemes::theme_modern_rc() +
+    ggplot2::theme(
+        plot.title.position = 'plot',
+        plot.title = ggplot2::element_text(face = 'bold'),
+        strip.text = ggplot2::element_text(color = "white"),
+        axis.title.y = ggtext::element_markdown(),
+        legend.position = "none"
+    ) +
+    ggplot2::labs(
+        title = "(Dis)parity in College Football",
+        subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        x = 'Gini Coefficient of Total Wins',
+        y = "Max Coefficient of Determination (R<sup>2</sup>)",
+        # color = legend_title
+    )
+
+# conference wins with R^2
+conf_data = valid_team_seasons %>%
+    dplyr::filter(season >= 2014) %>%
+    dplyr::group_by(team_conference) %>%
+    dplyr::summarise(
+        gini = DescTools::Gini(total_conference_wins)
+    ) %>%
+    dplyr::ungroup() %>%
+    dplyr::inner_join(
+        conference_info %>%
+            dplyr::filter(target == "team_future_win_pct" & metric == "pointsgame_margin") %>%
+            dplyr::group_by(team_conference) %>%
+            dplyr::summarise(
+                corr = max(corr)
+            ) %>%
+            dplyr::ungroup(),
+        by = "team_conference"
+    ) %>%
+    dplyr::filter(team_conference != "FBS Independents")
+
+conf_model = lm(corr ~ gini, data = conf_data)
+f <- summary(conf_model)$fstatistic
+p_val <- pf(f[1],f[2],f[3],lower.tail=F)
+attributes(p_val) <- NULL
+
+conf_data %>%
+    ggplot2::ggplot(ggplot2::aes(x = gini, y = corr, color = team_conference, label = team_conference, group = "all")) +
+    ggplot2::geom_point() +
+    ggplot2::geom_text() +
+    ggplot2::geom_smooth(method = "lm") +
+    ggplot2::annotate("text", x = 0.28, y = 0.45, label = paste0("R2: ", round(summary(conf_model)$r.squared, 2), ", p-value: ", round(p_val, 5)), color = "#e0e0e0") +
+    hrbrthemes::theme_modern_rc() +
+    ggplot2::theme(
+        plot.title.position = 'plot',
+        plot.title = ggplot2::element_text(face = 'bold'),
+        strip.text = ggplot2::element_text(color = "white"),
+        axis.title.y = ggtext::element_markdown(),
+        legend.position = "none"
+    ) +
+    ggplot2::labs(
+        title = "(Dis)parity in College Football",
+        subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        x = 'Gini Coefficient of Conference Wins',
+        y = "Max Coefficient of Determination (R<sup>2</sup>)",
+    )

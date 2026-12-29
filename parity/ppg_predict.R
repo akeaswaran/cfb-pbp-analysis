@@ -332,9 +332,9 @@ by_conference = conference_info %>%
             target == "team_future_win_pct" ~ "Future Win %"
         )
     ) %>%
-    dplyr::filter(target == "team_future_win_pct") %>%
-    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = metric_title)) +
-    ggplot2::facet_wrap(vars(team_conference)) +
+    dplyr::filter(target == "team_future_win_pct" & metric == "pointsgame_margin") %>%
+    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = team_conference)) +
+    # ggplot2::facet_wrap(vars(team_conference)) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
     ggplot2::scale_x_continuous(breaks = 1:12) +
@@ -346,12 +346,12 @@ by_conference = conference_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Win % using Past Performance'),
+        title = paste0('Predicting Future Win % using Past PPG Margin'),
         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
         caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
-        color = "Metric"
+        color = "Conference"
     )
 
 # by grouping
@@ -392,9 +392,9 @@ by_grouping = grouping_info %>%
             target == "team_future_win_pct" ~ "Future Win %"
         )
     ) %>%
-    dplyr::filter(target == "team_future_win_pct") %>%
-    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = metric_title)) +
-    ggplot2::facet_wrap(vars(team_group)) +
+    dplyr::filter(target == "team_future_win_pct" & metric == "pointsgame_margin") %>%
+    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, color = team_group)) +
+    # ggplot2::facet_wrap(vars(team_group)) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
     ggplot2::scale_x_continuous(breaks = 1:12) +
@@ -406,12 +406,12 @@ by_grouping = grouping_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Win % using Past Performance'),
+        title = paste0('Predicting Future Win % using Past PPG Margin'),
         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
         caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
-        color = "Metric"
+        color = "Grouping"
     )
 
 

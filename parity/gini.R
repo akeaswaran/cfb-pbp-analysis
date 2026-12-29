@@ -202,6 +202,7 @@ conf_data %>%
     )
 
 # conference wins with R^2
+# # not necessarily Apples to Apples cause it's not based on conf PPG margin and future conf win pct
 conf_data = valid_team_seasons %>%
     dplyr::filter(season >= 2014) %>%
     dplyr::group_by(team_conference) %>%

@@ -1,0 +1,153 @@
+# install.packages(c("DescTools"))
+
+library(cfbfastR)
+library(dplyr)
+
+
+### Gini
+
+data_schedules <- cfbfastR::load_cfb_schedules(2001:2026)
+valid_games <- data_schedules %>%
+    dplyr::filter(
+        season_type == "regular"
+        & home_division == "fbs"
+        & away_division == "fbs"
+        & !is.na(home_points)
+        & !is.na(away_points)
+        & week <= 15
+        & season != 2020
+    ) %>%
+    dplyr::select(-playoff)
+
+valid_team_games = valid_games %>%
+    dplyr::mutate(
+        home_winner = home_points > away_points,
+        away_winner = home_points < away_points,
+        home_point_diff = home_points - away_points,
+        away_point_diff = away_points - home_points
+    ) %>%
+    nflreadr::clean_homeaway() %>%
+    dplyr::mutate(
+        team_group = dplyr::case_when(
+            (team_conference %in% c("ACC", "SEC", "Big Ten", "Big 12", "Pac-10") | team %in% c("Notre Dame")) ~ "P4/5",
+            season < 2024 & (team_conference %in% c("ACC", "SEC", "Big Ten", "Big 12", "Pac-12", "Pac-10") | team %in% c("Notre Dame")) ~ "P4/5",
+            season >= 2024 ~ "G5/6",
+            .default = "G5/6"
+        )
+    )
+
+
+valid_team_seasons <- valid_team_games %>%
+    dplyr::group_by(season, team_id) %>%
+    dplyr::summarize(
+        dplyr::across(c(team, team_conference, team_group), ~ dplyr::first(.x)),
+
+        total_games = dplyr::n(),
+        total_wins = sum(team_winner),
+        total_conference_games = sum(conference_game),
+        total_conference_wins = sum(team_winner & conference_game)
+    ) %>%
+    dplyr::ungroup() %>%
+    dplyr::mutate(
+        total_losses = total_games - total_wins,
+        total_conference_losses = total_conference_games - total_conference_wins
+    ) %>%
+    dplyr::rename(
+        team_name = team
+    )
+
+
+generate_plot <- function(df, smooth = F, group = NULL, y_title = "Gini Coefficient", legend_title = NULL, label_height = 0.32, label_alpha = 1.0, label_line_width = 1.1) {
+    if (is.null(group)) {
+        aes_mapping = ggplot2::aes(x = season, y = gini, group = "all", color = "all")
+    } else {
+        aes_mapping = ggplot2::aes(x = season, y = gini, group = !!sym(group), color = !!sym(group))
+    }
+
+    p <- df %>%
+        dplyr::mutate(season = as.character(season)) %>%
+        ggplot2::ggplot(mapping = aes_mapping) +
+        ggplot2::scale_x_discrete(breaks = as.character(unique(valid_team_seasons$season))) +
+        ggplot2::geom_vline(xintercept = "2011", color = scales::alpha("#366AB9", label_alpha), linewidth = label_line_width, alpha = label_alpha) +
+        ggplot2::geom_label(ggplot2::aes(x = "2011", y = label_height, label = "Conf Expansion"), color = scales::alpha("#366AB9", label_alpha), fill = "#1e1e1e", alpha = label_alpha) +
+        ggplot2::geom_vline(xintercept = "2014", color = scales::alpha("#B3A369", label_alpha), linewidth = label_line_width, alpha = label_alpha) +
+        ggplot2::geom_label(ggplot2::aes(x = "2014", y = label_height, label = "4-team CFP"), color = scales::alpha("#B3A369", label_alpha), fill = "#1e1e1e", alpha = label_alpha) +
+        ggplot2::geom_vline(xintercept = "2021", color = scales::alpha("forestgreen", label_alpha), linewidth = label_line_width, alpha = label_alpha) +
+        ggplot2::geom_label(ggplot2::aes(x = "2021", y = label_height, label = "NIL"), color = scales::alpha("forestgreen", label_alpha), fill = "#1e1e1e", alpha = label_alpha) +
+        ggplot2::geom_vline(xintercept = "2024", color = scales::alpha("#B3A369", label_alpha), linewidth = label_line_width, alpha = label_alpha) +
+        ggplot2::geom_label(ggplot2::aes(x = "2024", y = label_height, label = "12-team CFP + Expansion"), color = scales::alpha("#B3A369", label_alpha), fill = scales::alpha("#1e1e1e", label_alpha), alpha = label_alpha) +
+        ggplot2::geom_point() +
+        ggplot2::geom_line()
+
+    if (smooth) {
+        p <- p + ggplot2::geom_smooth(se = F, linetype = "dotted")
+    }
+
+    p +
+        hrbrthemes::theme_modern_rc() +
+        ggplot2::theme(
+            plot.title.position = 'plot',
+            plot.title = ggplot2::element_text(face = 'bold'),
+            strip.text = ggplot2::element_text(color = "white"),
+            axis.title.y = ggtext::element_markdown(),
+            legend.position = ifelse(is.null(legend_title), "none", "right")
+        ) +
+        ggplot2::labs(
+            title = "(Dis)parity in College Football",
+            subtitle = "FBS vs FBS games only, 2001-2026 (minus 2020 COVID season).",
+            caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Chart created by Akshay Easwaran (@akeaswaran.me).",
+            x = 'Season',
+            y = y_title,
+            color = legend_title
+        )
+}
+
+valid_team_seasons %>%
+    dplyr::group_by(season) %>%
+    dplyr::summarise(
+        gini = DescTools::Gini(total_wins)
+    ) %>%
+    dplyr::ungroup() %>%
+    generate_plot(smooth = T, y_title = "Gini Coefficient of Total Wins", legend_title = NULL, label_height = 0.32)
+
+
+valid_team_seasons %>%
+    dplyr::group_by(season, team_conference) %>%
+    dplyr::summarise(
+        gini = DescTools::Gini(total_wins)
+    ) %>%
+    dplyr::ungroup() %>%
+    dplyr::filter(team_conference != "FBS Independents") %>%
+    dplyr::mutate(
+        gini = dplyr::case_when(
+            team_conference == "Pac-12" & season %in% c(2024, 2025) ~ NA_real_,
+            .default = gini
+        ),
+        season = as.character(season),
+    ) %>%
+    generate_plot(group = "team_conference", smooth = F, y_title = "Gini Coefficient of Total Wins", legend_title = "Conference", label_height = 0.5)
+
+
+valid_team_seasons %>%
+    dplyr::group_by(season, team_conference) %>%
+    dplyr::summarise(
+        gini = DescTools::Gini(total_conference_wins)
+    ) %>%
+    dplyr::ungroup() %>%
+    dplyr::filter(team_conference != "FBS Independents") %>%
+    dplyr::mutate(
+        gini = dplyr::case_when(
+            team_conference == "Pac-12" & season %in% c(2024, 2025) ~ NA_real_,
+            .default = gini
+        ),
+        season = as.character(season),
+    ) %>%
+    generate_plot(group = "team_conference", smooth = F, y_title = "Gini Coefficient of Conference Wins", legend_title = "Conference", label_height = 0.45)
+
+valid_team_seasons %>%
+    dplyr::group_by(season, team_group) %>%
+    dplyr::summarise(
+        gini = DescTools::Gini(total_wins)
+    ) %>%
+    dplyr::ungroup() %>%
+    generate_plot(group = "team_group", smooth = T, y_title = "Gini Coefficient of Total Wins", legend_title = "Group", label_height = 0.36)

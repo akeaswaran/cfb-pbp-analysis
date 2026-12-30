@@ -154,7 +154,7 @@ overall = summary_info %>%
         metric_title = dplyr::case_when(
             metric == "EPAplay_margin" ~ "EPA/Play Margin",
             metric == "TEPA_margin" ~ "Total EPA Margin",
-            metric == "pointsgame_margin" ~ "Pts/Game Margin",
+            metric == "pointsgame_margin" ~ "PPG Margin",
             metric == "points_ratio" ~ "Pts Ratio",
             metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
             metric == "success_ratio" ~ "Success Ratio",
@@ -164,7 +164,7 @@ overall = summary_info %>%
             metric == "success_margin" ~ "Success % Margin"
         ),
         # target_title = dplyr::case_when(
-        #     target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
+        #     target == "team_future_pointsgame_margin" ~ "Future PPG Margin",
         #     target == "team_future_pts_ratio" ~ "Future Points Ratio",
         #     target == "team_future_win_pct" ~ "Future Win %"
         # )
@@ -187,8 +187,8 @@ overall = summary_info %>%
     ) +
     ggplot2::labs(
         title = paste0('Predicting Future Conf Win % using Past Performance'),
-        subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        subtitle = "FBS vs FBS regular season games only, 2014-2026 (minus 2020 COVID season).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Conf Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
         color = "Metric"
@@ -217,7 +217,7 @@ by_conference = conference_info %>%
         metric_title = dplyr::case_when(
             metric == "EPAplay_margin" ~ "EPA/Play Margin",
             metric == "TEPA_margin" ~ "Total EPA Margin",
-            metric == "pointsgame_margin" ~ "Pts/Game Margin",
+            metric == "pointsgame_margin" ~ "PPG Margin",
             metric == "points_ratio" ~ "Pts Ratio",
             metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
             metric == "success_ratio" ~ "Success Ratio",
@@ -227,7 +227,7 @@ by_conference = conference_info %>%
             metric == "success_margin" ~ "Success % Margin"
         ),
         target_title = dplyr::case_when(
-            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
+            target == "team_future_pointsgame_margin" ~ "Future PPG Margin",
             target == "team_future_pts_ratio" ~ "Future Points Ratio",
             target == "team_future_win_pct" ~ "Future Win %"
         )
@@ -249,9 +249,9 @@ by_conference = conference_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Conf Win % using Past PPG Margin'),
-        subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        title = "Past PPG Margin is more predictive of Future Conf Win % in some conferences more than others.",
+        subtitle = "FBS vs FBS regular season games only, 2014-2026 (minus 2020 COVID season).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Conf Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
         color = "Conference"
@@ -280,7 +280,7 @@ by_grouping = grouping_info %>%
         metric_title = dplyr::case_when(
             metric == "EPAplay_margin" ~ "EPA/Play Margin",
             metric == "TEPA_margin" ~ "Total EPA Margin",
-            metric == "pointsgame_margin" ~ "Pts/Game Margin",
+            metric == "pointsgame_margin" ~ "PPG Margin",
             metric == "points_ratio" ~ "Pts Ratio",
             metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
             metric == "success_ratio" ~ "Success Ratio",
@@ -290,7 +290,7 @@ by_grouping = grouping_info %>%
             metric == "success_margin" ~ "Success % Margin"
         ),
         target_title = dplyr::case_when(
-            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
+            target == "team_future_pointsgame_margin" ~ "Future PPG Margin",
             target == "team_future_pts_ratio" ~ "Future Points Ratio",
             target == "team_future_win_pct" ~ "Future Win %"
         )
@@ -312,78 +312,78 @@ by_grouping = grouping_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Conf Win % using Past PPG Margin'),
-        subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        title = "It's hard to predict success in conference play based on past performance.",
+        subtitle = "FBS vs FBS regular season games only, 2014-2026 (minus 2020 COVID season).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Conf Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
         color = "Grouping"
     )
 
 
-quality_info = purrr::map2(
-    combinations$metrics,
-    combinations$targets,
-    function(.x, .y) {
-        data_shuffled %>%
-            dplyr::group_by(sample_week, matchup_quality) %>%
-            dplyr::summarize(
-                corr = generate_corr(dplyr::cur_data(), .x, .y)
-            ) %>%
-            dplyr::ungroup() %>%
-            dplyr::mutate(
-                metric = .x,
-                target = .y
-            )
-    }
-) %>% purrr::list_rbind()
-
-by_quality = quality_info %>%
-    dplyr::mutate(
-        metric_title = dplyr::case_when(
-            metric == "EPAplay_margin" ~ "EPA/Play Margin",
-            metric == "TEPA_margin" ~ "Total EPA Margin",
-            metric == "pointsgame_margin" ~ "Pts/Game Margin",
-            metric == "points_ratio" ~ "Pts Ratio",
-            metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
-            metric == "success_ratio" ~ "Success Ratio",
-            metric == "yardsplay_margin" ~ "Yds/Play Margin",
-            metric == "team_win_pct" ~ "Win %",
-            metric == "EPAsuccess_margin" ~ "EPA Success % Margin",
-            metric == "success_margin" ~ "Success % Margin"
-        ),
-        target_title = dplyr::case_when(
-            target == "team_future_pointsgame_margin" ~ "Future Pts/Game Margin",
-            target == "team_future_pts_ratio" ~ "Future Points Ratio",
-            target == "team_future_win_pct" ~ "Future Win %"
-        ),
-        quality_title = paste0(matchup_quality, " Matchups")
-    ) %>%
-    dplyr::filter(target == "team_future_win_pct") %>%
-    dplyr::group_by(metric_title, target, matchup_quality) %>%
-    dplyr::mutate(max_corr = max(corr)) %>%
-    dplyr::ungroup() %>%
-    ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, group = metric_title, color = metric_title)) +
-    ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = metric_title, color = metric_title), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
-    ggplot2::geom_line() +
-    ggplot2::facet_wrap(vars(quality_title)) +
-    ggplot2::lims(y = c(0, 1)) +
-    ggplot2::scale_x_continuous(breaks = 1:12) +
-    hrbrthemes::theme_modern_rc() +
-    ggplot2::theme(
-        plot.title.position = 'plot',
-        plot.title = ggplot2::element_text(face = 'bold'),
-        strip.text = ggplot2::element_text(color = "white"),
-        axis.title.y = ggtext::element_markdown()
-    ) +
-    ggplot2::labs(
-        title = paste0('Predicting Future Conf Win % using Past Performance'),
-        subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
-        x = 'Conf Game Week',
-        y = 'Coefficient of Determination (R<sup>2</sup>)',
-        color = "Metric"
-    )
+# quality_info = purrr::map2(
+#     combinations$metrics,
+#     combinations$targets,
+#     function(.x, .y) {
+#         data_shuffled %>%
+#             dplyr::group_by(sample_week, matchup_quality) %>%
+#             dplyr::summarize(
+#                 corr = generate_corr(dplyr::cur_data(), .x, .y)
+#             ) %>%
+#             dplyr::ungroup() %>%
+#             dplyr::mutate(
+#                 metric = .x,
+#                 target = .y
+#             )
+#     }
+# ) %>% purrr::list_rbind()
+#
+# by_quality = quality_info %>%
+#     dplyr::mutate(
+#         metric_title = dplyr::case_when(
+#             metric == "EPAplay_margin" ~ "EPA/Play Margin",
+#             metric == "TEPA_margin" ~ "Total EPA Margin",
+#             metric == "pointsgame_margin" ~ "PPG Margin",
+#             metric == "points_ratio" ~ "Pts Ratio",
+#             metric == "EPAsuccess_ratio" ~ "EPA Success Ratio",
+#             metric == "success_ratio" ~ "Success Ratio",
+#             metric == "yardsplay_margin" ~ "Yds/Play Margin",
+#             metric == "team_win_pct" ~ "Win %",
+#             metric == "EPAsuccess_margin" ~ "EPA Success % Margin",
+#             metric == "success_margin" ~ "Success % Margin"
+#         ),
+#         target_title = dplyr::case_when(
+#             target == "team_future_pointsgame_margin" ~ "Future PPG Margin",
+#             target == "team_future_pts_ratio" ~ "Future Points Ratio",
+#             target == "team_future_win_pct" ~ "Future Win %"
+#         ),
+#         quality_title = paste0(matchup_quality, " Matchups")
+#     ) %>%
+#     dplyr::filter(target == "team_future_win_pct") %>%
+#     dplyr::group_by(metric_title, target, matchup_quality) %>%
+#     dplyr::mutate(max_corr = max(corr)) %>%
+#     dplyr::ungroup() %>%
+#     ggplot2::ggplot(ggplot2::aes(x = sample_week, y = corr, group = metric_title, color = metric_title)) +
+#     ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = metric_title, color = metric_title), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
+#     ggplot2::geom_line() +
+#     ggplot2::facet_wrap(vars(quality_title)) +
+#     ggplot2::lims(y = c(0, 1)) +
+#     ggplot2::scale_x_continuous(breaks = 1:12) +
+#     hrbrthemes::theme_modern_rc() +
+#     ggplot2::theme(
+#         plot.title.position = 'plot',
+#         plot.title = ggplot2::element_text(face = 'bold'),
+#         strip.text = ggplot2::element_text(color = "white"),
+#         axis.title.y = ggtext::element_markdown()
+#     ) +
+#     ggplot2::labs(
+#         title = paste0('Predicting Future Conf Win % using Past Performance'),
+#         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
+#         caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
+#         x = 'Conf Game Week',
+#         y = 'Coefficient of Determination (R<sup>2</sup>)',
+#         color = "Metric"
+#     )
 
 # purrr::walk2(
 #     c("overall", "conference", "grouping", "quality"),

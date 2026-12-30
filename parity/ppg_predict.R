@@ -1,7 +1,7 @@
 library(cfbfastR)
 library(dplyr)
 
-# set.seed(2018)
+set.seed(2018)
 #
 # ### data pulls
 # data_schedules <- cfbfastR::load_cfb_schedules(2014:2026)
@@ -167,19 +167,27 @@ if (!dir.exists(recent_dir)) dir.create(recent_dir)
 #
 # data_weekly %>% saveRDS(file = file.path(recent_dir, "/data_weekly.RDS"))
 
+data_weekly <- readRDS(file.path(recent_dir, "/data_weekly.RDS"))
 
-shuffled_resampled_weekly = readRDS(file.path(recent_dir, "/data_weekly.RDS")) %>%
-    dplyr::mutate(sample_index = 0)
-# shuffle_resampled_weekly <- purrr::map(
-#     seq_len(1000),
-#     ~ data_weekly %>%
-#         dplyr::group_by(season, team_id) %>%
-#         dplyr::mutate(sample_week = sample(sample_week)) %>%
-#         dplyr::ungroup() %>%
-#         dplyr::mutate(
-#             sample_index = .x,
-#         )
-# ) %>% purrr::list_rbind()
+# shuffled_resampled_weekly = data_weekly %>%
+#     dplyr::mutate(sample_index = 0)
+
+shuffled_resampled_weekly = data_weekly %>%
+    dplyr::group_by(season, team_id) %>%
+    dplyr::group_map(function(df, y) {
+        purrr::map(
+            seq_len(50),
+            ~ df %>%
+                dplyr::mutate(
+                    sample_week = sample(sample_week),
+                    sample_index = .x
+                ),
+            .progress = T
+        ) %>%
+            purrr::list_rbind() %>%
+            cbind(y)
+    }) %>%
+    purrr::list_rbind()
 
 data_shuffled = shuffled_resampled_weekly %>%
     dplyr::group_by(sample_index, season, team_id) %>%
@@ -332,7 +340,7 @@ overall = summary_info %>%
     ggplot2::labs(
         title = paste0('Predicting Future Win % using Past Performance'),
         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
         color = "Metric"
@@ -393,9 +401,9 @@ by_conference = conference_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Win % using Past PPG Margin'),
+        title = "Past PPG Margin is more predictive of Future Win % in some conferences over others.",
         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
         color = "Conference"
@@ -456,9 +464,9 @@ by_grouping = grouping_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Win % using Past PPG Margin'),
+        title = "Past PPG Margin is slightly more predictive of Future Win % for P4 conferences.",
         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
         color = "Grouping"
@@ -520,9 +528,9 @@ by_quality = quality_info %>%
         axis.title.y = ggtext::element_markdown()
     ) +
     ggplot2::labs(
-        title = paste0('Predicting Future Win % using Past PPG Margin'),
+        title = "Past performance is generally less predictive of Future Win % in games between equally-strong teams.",
         subtitle = "FBS vs FBS games only, 2014-2026 (minus 2020 COVID season).",
-        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com. Resampled 1000 times. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Matchup equality determined by season-level Adj EPA/Play from GameOnPaper.com.  Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Game Week',
         y = 'Coefficient of Determination (R<sup>2</sup>)',
         color = "Metric"

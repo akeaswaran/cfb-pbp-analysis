@@ -1,165 +1,175 @@
 library(cfbfastR)
 library(dplyr)
 
-set.seed(2018)
+# set.seed(2018)
+#
+# ### data pulls
+# data_schedules <- cfbfastR::load_cfb_schedules(2014:2026)
+# valid_games <- data_schedules %>%
+#     dplyr::filter(
+#         season_type == "regular"
+#         & home_division == "fbs"
+#         & away_division == "fbs"
+#         & !is.na(home_points)
+#         & !is.na(away_points)
+#         & week <= 15
+#         & season != 2020
+#     ) %>%
+#     dplyr::select(-playoff)
+#
+# data_pbp_raw <- cfbfastR::load_cfb_pbp(2014:2026)
+# data_pbp = data_pbp_raw %>%
+#     dplyr::inner_join(valid_games %>% dplyr::select(game_id), by = "game_id") %>%
+#     dplyr::mutate(
+#         scrimmage_play = (rush == 1) | (pass == 1),
+#         success = dplyr::case_when(
+#             down == 1 ~ yards_gained >= (0.5 * distance),
+#             down == 2 ~ yards_gained >= (0.7 * distance),
+#             down %in% c(3,4) ~ yards_gained >= distance,
+#             .default = F
+#         ),
+#         pos_team_id = dplyr::case_when(
+#             pos_team == home ~ home_team_id,
+#             pos_team == away ~ away_team_id
+#         ),
+#         pos_team_id = as.integer(pos_team_id)
+#     ) %>%
+#     dplyr::group_by(game_id, pos_team_id) %>%
+#     dplyr::summarize(
+#         success_plays = sum(success & scrimmage_play, na.rm = T)
+#     ) %>%
+#     dplyr::ungroup()
+#
+# data_weekly_raw <- cfbfastR::load_espn_cfb_adv_team(2014:2026)
+# data_weekly_sit <- cfbfastR::load_espn_cfb_adv_situational(2014:2026)
+# data_season_raw <- cfbfastR::load_cfb_ratings(2014:2026)
+#
+# data_season <- data_season_raw %>%
+#     dplyr::group_by(season) %>%
+#     dplyr::mutate(
+#         net_pctl = dplyr::ntile(adj_net, 100),
+#         net_tier = dplyr::case_when(
+#             net_pctl <= 25 ~ "Bottom",
+#             net_pctl >= 75 ~ "Top",
+#             .default = "Mid"
+#         )
+#     ) %>%
+#     dplyr::ungroup() %>%
+#     dplyr::select(
+#         season,
+#         team_id,
+#         adj_net,
+#         net_pctl,
+#         net_tier
+#     )
+#
+# valid_team_games = valid_games %>%
+#     dplyr::mutate(
+#         home_winner = home_points > away_points,
+#         away_winner = home_points < away_points,
+#         home_point_diff = home_points - away_points,
+#         away_point_diff = away_points - home_points
+#     ) %>%
+#     dplyr::inner_join(data_season %>% dplyr::select(season, team_id, home_tier = net_tier), by = c("season", "home_id" = "team_id")) %>%
+#     dplyr::inner_join(data_season %>% dplyr::select(season, team_id, away_tier = net_tier), by = c("season", "away_id" = "team_id")) %>%
+#     dplyr::mutate(
+#         matchup_quality = dplyr::case_when(
+#             home_tier == away_tier ~ "Equal",
+#             home_tier != away_tier ~ "Unequal",
+#         )
+#     ) %>%
+#     nflreadr::clean_homeaway() %>%
+#     dplyr::mutate(
+#         team_group = dplyr::case_when(
+#             season >= 2024 & (team_conference %in% c("ACC", "SEC", "Big Ten", "Big 12") | team %in% c("Notre Dame")) ~ "P4/5",
+#             season < 2024 & (team_conference %in% c("ACC", "SEC", "Big Ten", "Big 12", "Pac-12") | team %in% c("Notre Dame")) ~ "P4/5",
+#             season >= 2024 ~ "G5/6",
+#             .default = "G5/6"
+#         )
+#     )
+#
+#
+# ### Predictiveness analysis
+#
+# data_weekly <- data_weekly_raw %>%
+#     dplyr::select(
+#         game_id,
+#         season,
+#         week,
+#
+#         pos_team_id,
+#         pos_team,
+#
+#         EPA_overall_offense,
+#         scrimmage_plays,
+#         total_off_yards,
+#     ) %>%
+#     dplyr::inner_join(data_weekly_sit %>% dplyr::select(game_id, pos_team_id, EPA_success_offense = EPA_success), by = c("game_id", "pos_team_id")) %>%
+#     dplyr::inner_join(data_pbp %>% dplyr::select(game_id, pos_team_id, success_offense = success_plays), by = c("game_id", "pos_team_id")) %>%
+#     dplyr::group_by(game_id) %>%
+#     dplyr::mutate(
+#         success_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$success_offense[2], dplyr::cur_data()$success_offense[1]),
+#         EPA_success_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$EPA_success_offense[2], dplyr::cur_data()$EPA_success_offense[1]),
+#         EPA_overall_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$EPA_overall_offense[2], dplyr::cur_data()$EPA_overall_offense[1]),
+#         scrimmage_plays_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$scrimmage_plays[2], dplyr::cur_data()$scrimmage_plays[1]),
+#         total_def_yards = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$total_off_yards[2], dplyr::cur_data()$total_off_yards[1])
+#     ) %>%
+#     dplyr::ungroup() %>%
+#     dplyr::inner_join(
+#         valid_team_games %>%
+#             dplyr::select(game_id, team_id, team_conference, team_group, matchup_quality, team_tier, conference_game, team_points, opponent_points),
+#         by = c("game_id", "pos_team_id" = "team_id")
+#     ) %>%
+#     dplyr::group_by(season, pos_team_id) %>%
+#     dplyr::arrange(week) %>%
+#     dplyr::mutate(
+#         sample_week = dplyr::row_number(),
+#         actual_week = dplyr::row_number()
+#     ) %>%
+#     dplyr::ungroup() %>%
+#     dplyr::filter(sample_week <= 12) %>%
+#     dplyr::select(
+#         game_id,
+#         season,
+#         sample_week,
+#         actual_week,
+#
+#         conference_game,
+#
+#         team_id = pos_team_id,
+#         team_name = pos_team,
+#         team_conference,
+#         team_group,
+#         team_tier,
+#         matchup_quality,
+#
+#         team_total_EPA = EPA_overall_offense,
+#         team_success_plays = success_offense,
+#         team_EPA_success_plays = EPA_success_offense,
+#         team_scrimmage_plays = scrimmage_plays,
+#         team_total_yards = total_off_yards,
+#
+#         opponent_total_EPA = EPA_overall_defense,
+#         opponent_success_plays = success_defense,
+#         opponent_EPA_success_plays = EPA_success_defense,
+#         opponent_total_yards = total_def_yards,
+#         opponent_scrimmage_plays = scrimmage_plays_defense,
+#
+#         team_points,
+#         opponent_points,
+#     )
+#
+data_dir <- file.path("./data")
+if (!dir.exists(data_dir)) dir.create(data_dir)
 
-### data pulls
-
-data_schedules <- cfbfastR::load_cfb_schedules(2014:2026)
-valid_games <- data_schedules %>%
-    dplyr::filter(
-        season_type == "regular"
-        & home_division == "fbs"
-        & away_division == "fbs"
-        & !is.na(home_points)
-        & !is.na(away_points)
-        & week <= 15
-        & season != 2020
-    ) %>%
-    dplyr::select(-playoff)
-
-data_pbp_raw <- cfbfastR::load_cfb_pbp(2014:2026)
-data_pbp = data_pbp_raw %>%
-    dplyr::inner_join(valid_games %>% dplyr::select(game_id), by = "game_id") %>%
-    dplyr::mutate(
-        scrimmage_play = (rush == 1) | (pass == 1),
-        success = dplyr::case_when(
-            down == 1 ~ yards_gained >= (0.5 * distance),
-            down == 2 ~ yards_gained >= (0.7 * distance),
-            down %in% c(3,4) ~ yards_gained >= distance,
-            .default = F
-        ),
-        pos_team_id = dplyr::case_when(
-            pos_team == home ~ home_team_id,
-            pos_team == away ~ away_team_id
-        ),
-        pos_team_id = as.integer(pos_team_id)
-    ) %>%
-    dplyr::group_by(game_id, pos_team_id) %>%
-    dplyr::summarize(
-        success_plays = sum(success & scrimmage_play, na.rm = T)
-    ) %>%
-    dplyr::ungroup()
-
-data_weekly_raw <- cfbfastR::load_espn_cfb_adv_team(2014:2026)
-data_weekly_sit <- cfbfastR::load_espn_cfb_adv_situational(2014:2026)
-data_season_raw <- cfbfastR::load_cfb_ratings(2014:2026)
-
-data_season <- data_season_raw %>%
-    dplyr::group_by(season) %>%
-    dplyr::mutate(
-        net_pctl = dplyr::ntile(adj_net, 100),
-        net_tier = dplyr::case_when(
-            net_pctl <= 25 ~ "Bottom",
-            net_pctl >= 75 ~ "Top",
-            .default = "Mid"
-        )
-    ) %>%
-    dplyr::ungroup() %>%
-    dplyr::select(
-        season,
-        team_id,
-        adj_net,
-        net_pctl,
-        net_tier
-    )
-
-valid_team_games = valid_games %>%
-    dplyr::mutate(
-        home_winner = home_points > away_points,
-        away_winner = home_points < away_points,
-        home_point_diff = home_points - away_points,
-        away_point_diff = away_points - home_points
-    ) %>%
-    dplyr::inner_join(data_season %>% dplyr::select(season, team_id, home_tier = net_tier), by = c("season", "home_id" = "team_id")) %>%
-    dplyr::inner_join(data_season %>% dplyr::select(season, team_id, away_tier = net_tier), by = c("season", "away_id" = "team_id")) %>%
-    dplyr::mutate(
-        matchup_quality = dplyr::case_when(
-            home_tier == away_tier ~ "Equal",
-            home_tier != away_tier ~ "Unequal",
-        )
-    ) %>%
-    nflreadr::clean_homeaway() %>%
-    dplyr::mutate(
-        team_group = dplyr::case_when(
-            season >= 2024 & (team_conference %in% c("ACC", "SEC", "Big Ten", "Big 12") | team %in% c("Notre Dame")) ~ "P4/5",
-            season < 2024 & (team_conference %in% c("ACC", "SEC", "Big Ten", "Big 12", "Pac-12") | team %in% c("Notre Dame")) ~ "P4/5",
-            season >= 2024 ~ "G5/6",
-            .default = "G5/6"
-        )
-    )
+recent_dir <- file.path("./data", Sys.Date())
+if (!dir.exists(recent_dir)) dir.create(recent_dir)
+#
+# data_weekly %>% saveRDS(file = file.path(recent_dir, "/data_weekly.RDS"))
 
 
-### Predictiveness analysis
-
-data_weekly <- data_weekly_raw %>%
-    dplyr::select(
-        game_id,
-        season,
-        week,
-
-        pos_team_id,
-        pos_team,
-
-        EPA_overall_offense,
-        scrimmage_plays,
-        total_off_yards,
-    ) %>%
-    dplyr::inner_join(data_weekly_sit %>% dplyr::select(game_id, pos_team_id, EPA_success_offense = EPA_success), by = c("game_id", "pos_team_id")) %>%
-    dplyr::inner_join(data_pbp %>% dplyr::select(game_id, pos_team_id, success_offense = success_plays), by = c("game_id", "pos_team_id")) %>%
-    dplyr::group_by(game_id) %>%
-    dplyr::mutate(
-        success_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$success_offense[2], dplyr::cur_data()$success_offense[1]),
-        EPA_success_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$EPA_success_offense[2], dplyr::cur_data()$EPA_success_offense[1]),
-        EPA_overall_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$EPA_overall_offense[2], dplyr::cur_data()$EPA_overall_offense[1]),
-        scrimmage_plays_defense = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$scrimmage_plays[2], dplyr::cur_data()$scrimmage_plays[1]),
-        total_def_yards = dplyr::if_else(dplyr::row_number() == 1, dplyr::cur_data()$total_off_yards[2], dplyr::cur_data()$total_off_yards[1])
-    ) %>%
-    dplyr::ungroup() %>%
-    dplyr::inner_join(
-        valid_team_games %>%
-            dplyr::select(game_id, team_id, team_conference, team_group, matchup_quality, team_tier, conference_game, team_points, opponent_points),
-        by = c("game_id", "pos_team_id" = "team_id")
-    ) %>%
-    dplyr::group_by(season, pos_team_id) %>%
-    dplyr::arrange(week) %>%
-    dplyr::mutate(
-        sample_week = dplyr::row_number(),
-        actual_week = dplyr::row_number()
-    ) %>%
-    dplyr::ungroup() %>%
-    dplyr::filter(sample_week <= 12) %>%
-    dplyr::select(
-        game_id,
-        season,
-        sample_week,
-        actual_week,
-
-        conference_game,
-
-        team_id = pos_team_id,
-        team_name = pos_team,
-        team_conference,
-        team_group,
-        team_tier,
-        matchup_quality,
-
-        team_total_EPA = EPA_overall_offense,
-        team_success_plays = success_offense,
-        team_EPA_success_plays = EPA_success_offense,
-        team_scrimmage_plays = scrimmage_plays,
-        team_total_yards = total_off_yards,
-
-        opponent_total_EPA = EPA_overall_defense,
-        opponent_success_plays = success_defense,
-        opponent_EPA_success_plays = EPA_success_defense,
-        opponent_total_yards = total_def_yards,
-        opponent_scrimmage_plays = scrimmage_plays_defense,
-
-        team_points,
-        opponent_points,
-    )
-
+shuffled_resampled_weekly = readRDS(file.path(recent_dir, "/data_weekly.RDS")) %>%
+    dplyr::mutate(sample_index = 0)
 # shuffle_resampled_weekly <- purrr::map(
 #     seq_len(1000),
 #     ~ data_weekly %>%
@@ -171,10 +181,7 @@ data_weekly <- data_weekly_raw %>%
 #         )
 # ) %>% purrr::list_rbind()
 
-
-
-data_shuffled = data_weekly %>%
-    dplyr::mutate(sample_index = 0) %>%
+data_shuffled = shuffled_resampled_weekly %>%
     dplyr::group_by(sample_index, season, team_id) %>%
     dplyr::arrange(sample_week) %>%
     dplyr::mutate(
@@ -239,6 +246,7 @@ data_shuffled = data_weekly %>%
         team_future_win_pct
     )
 
+
 metrics = c(
     "TEPA_margin",
     "EPAplay_margin",
@@ -252,8 +260,8 @@ metrics = c(
     "team_win_pct"
 )
 targets = c(
-    "team_future_pointsgame_margin",
-    "team_future_pts_ratio",
+    # "team_future_pointsgame_margin",
+    # "team_future_pts_ratio",
     "team_future_win_pct"
 )
 combinations = tidyr::crossing(metrics, targets)

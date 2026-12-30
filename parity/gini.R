@@ -183,7 +183,8 @@ conf_data %>%
     ggplot2::geom_point() +
     ggplot2::geom_text() +
     ggplot2::geom_smooth(method = "lm") +
-    ggplot2::annotate("text", x = 0.23, y = 0.45, label = paste0("R2: ", round(summary(conf_model)$r.squared, 2), ", p-value: ", round(p_val, 5)), color = "#e0e0e0") +
+    ggplot2::annotate("text", x = 0.312, y = 0.45, label = paste0("R^2: ", round(summary(conf_model)$r.squared, 2)), color = "#e0e0e0", parse = T, hjust = 1) +
+    ggplot2::annotate("text", x = 0.312, y = 0.440, label = paste0("p: ", round(p_val, 5)), color = "#e0e0e0", hjust = 1) +
     hrbrthemes::theme_modern_rc() +
     ggplot2::theme(
         plot.title.position = 'plot',
@@ -202,7 +203,7 @@ conf_data %>%
     )
 
 # conference wins with R^2
-# # not necessarily Apples to Apples cause it's not based on conf PPG margin and future conf win pct
+# Apples to Apples if `conference_info` comes from conf_predict.R
 conf_data = valid_team_seasons %>%
     dplyr::filter(season >= 2014) %>%
     dplyr::group_by(team_conference) %>%
@@ -232,7 +233,8 @@ conf_data %>%
     ggplot2::geom_point() +
     ggplot2::geom_text() +
     ggplot2::geom_smooth(method = "lm") +
-    ggplot2::annotate("text", x = 0.28, y = 0.45, label = paste0("R2: ", round(summary(conf_model)$r.squared, 2), ", p-value: ", round(p_val, 5)), color = "#e0e0e0") +
+    ggplot2::annotate("text", x = 0.33, y = 0.45, label = paste0("R^2: ", round(summary(conf_model)$r.squared, 2)), color = "#e0e0e0", parse = T, hjust = 1) +
+    ggplot2::annotate("text", x = 0.33, y = 0.440, label = paste0("p: ", round(p_val, 5)), color = "#e0e0e0", hjust = 1) +
     hrbrthemes::theme_modern_rc() +
     ggplot2::theme(
         plot.title.position = 'plot',

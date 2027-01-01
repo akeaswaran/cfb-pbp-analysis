@@ -40,7 +40,7 @@ valid_team_games = valid_games %>%
 valid_team_seasons <- valid_team_games %>%
     dplyr::group_by(season, team_id) %>%
     dplyr::summarize(
-        dplyr::across(c(team, team_conference, team_group), ~ dplyr::first(.x)),
+        dplyr::across(c(team, team_conference, team_group, team_budget), ~ dplyr::first(.x)),
 
         total_games = dplyr::n(),
         total_wins = sum(team_winner),
@@ -108,8 +108,135 @@ valid_team_seasons %>%
         gini = DescTools::Gini(total_wins)
     ) %>%
     dplyr::ungroup() %>%
-    generate_plot(smooth = T, title = "Inequality in CFB has dropped steadily in the CFP era.", y_title = "Gini Coefficient of Total Wins", legend_title = NULL, label_height = 0.32)
+    generate_plot(smooth = T, title = "Disparity in CFB has dropped in the CFP era.", y_title = "Gini Coefficient of Total Wins", legend_title = NULL, label_height = 0.32)
 
+
+budget_gini = valid_team_seasons %>%
+    dplyr::filter(team_conference != "FBS Independents") %>%
+    dplyr::group_by(season, team_conference) %>%
+    dplyr::summarise(
+        budget_variance = var(team_budget),
+        max_budget = max(team_budget),
+        median_budget = median(team_budget),
+        min_budget = min(team_budget),
+        budget_multiple = max(team_budget) / min(team_budget),
+        budget_median_multiple = max(team_budget) / median(team_budget),
+        wins_gini = DescTools::Gini(total_conference_wins),
+        budget_gini = DescTools::Gini(team_budget)
+    ) %>%
+    dplyr::ungroup()
+
+budget_gini %>%
+    ggplot2::ggplot(ggplot2::aes(x = team_conference, y = budget_gini, fill = team_conference, color = team_conference, conference = team_conference)) +
+        ggplot2::geom_bar(stat = "identity") +
+        ggplot2::geom_hline(yintercept = mean(budget_gini$budget_gini), linetype = "dashed", color = "#e0e0e0") +
+        sdvplotR::scale_x_sdv(league = "cfb", size = 50) +
+        hrbrthemes::theme_modern_rc() +
+        sdvplotR::theme_x_sdv() +
+        ggplot2::theme(
+            plot.title.position = 'plot',
+            plot.title = ggplot2::element_text(face = 'bold'),
+            strip.text = ggplot2::element_text(color = "white"),
+            axis.title.y = ggtext::element_markdown(),
+            legend.position = "none"
+        ) +
+        ggplot2::labs(
+            title = "The Power 4 Conferences are roughly equal in terms of budget disparity.",
+            subtitle = "2026 season",
+            caption = "Data from The Athletic. Chart created by Akshay Easwaran (@akeaswaran.me).",
+            x = NULL,
+            y = 'Gini Coefficient of NIL Budget',
+            # color = legend_title
+        )
+
+
+# budget_gini %>%
+#     ggplot2::ggplot(ggplot2::aes(x = team_conference, y = budget_variance, fill = team_conference, color = team_conference, conference = team_conference)) +
+#     ggplot2::geom_bar(stat = "identity") +
+#     ggplot2::geom_hline(yintercept = mean(budget_gini$budget_variance), linetype = "dashed", color = "#e0e0e0") +
+#     sdvplotR::scale_x_sdv(league = "cfb", size = 50) +
+#     hrbrthemes::theme_modern_rc() +
+#     sdvplotR::theme_x_sdv() +
+#     ggplot2::theme(
+#         plot.title.position = 'plot',
+#         plot.title = ggplot2::element_text(face = 'bold'),
+#         strip.text = ggplot2::element_text(color = "white"),
+#         axis.title.y = ggtext::element_markdown(),
+#         legend.position = "none"
+#     ) +
+#     ggplot2::labs(
+#         title = "But the two top conferences have a larger spread of budgets.",
+#         subtitle = "2026 season",
+#         caption = "Data from The Athletic. Chart created by Akshay Easwaran (@akeaswaran.me).",
+#         x = NULL,
+#         y = 'Budget Variance',
+#         # color = legend_title
+#     )
+
+
+budget_medians = valid_team_seasons %>%
+    dplyr::filter(team_conference != "FBS Independents") %>%
+    dplyr::group_by(team_conference) %>%
+    dplyr::summarise(
+        team_budget = median(team_budget)
+    ) %>%
+    dplyr::ungroup()
+
+
+valid_team_seasons %>%
+    dplyr::filter(team_conference != "FBS Independents") %>%
+    ggplot2::ggplot(ggplot2::aes(x = team_conference, y = team_budget, fill = team_conference, team = team_name, conference = team_conference)) +
+    # ggbeeswarm::geom_quasirandom() +
+    sdvplotR::geom_sdv_logos(league = "cfb", height = 0.05) +
+    sdvplotR::scale_x_sdv(league = "cfb", size = 50) +
+    hrbrthemes::theme_modern_rc() +
+    sdvplotR::theme_y_sdv() +
+    ggplot2::coord_flip() +
+    ggplot2::theme(
+        plot.title.position = 'plot',
+        plot.title = ggplot2::element_text(face = 'bold'),
+        strip.text = ggplot2::element_text(color = "white"),
+        axis.title.y = ggtext::element_markdown(),
+        legend.position = "none"
+    ) +
+    ggplot2::labs(
+        title = "The B1G and the SEC have multiple budget tiers, while the ACC and B12 really just have two.",
+        subtitle = "2026 season",
+        caption = "Data from The Athletic. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        x = NULL,
+        y = 'NIL Budget ($, millions)',
+        # color = legend_title
+    )
+
+
+# budget_model = lm(wins_gini ~ budget_gini, data=budget_gini)
+# f <- summary(budget_model)$fstatistic
+# p_val <- pf(f[1],f[2],f[3],lower.tail=F)
+# attributes(p_val) <- NULL
+#
+# budget_gini %>%
+#     ggplot2::ggplot(ggplot2::aes(x = budget_gini, y = wins_gini, color = team_conference, group = "all")) +
+#     ggplot2::geom_point() +
+#     ggplot2::geom_smooth(se = F, linetype = "dotted", method = "lm", color = "#e0e0e0") +
+#     ggplot2::annotate("text", x = 0.195, y = 0.29, label = paste0("R^2: ", round(summary(budget_model)$r.squared, 2)), color = "#e0e0e0", parse = T, hjust = 1) +
+#     ggplot2::annotate("text", x = 0.195, y = 0.2885, label = paste0("p: ", round(p_val, 5)), color = "#e0e0e0", hjust = 1) +
+#     hrbrthemes::theme_modern_rc() +
+#     sdvplotR::theme_x_sdv() +
+#     ggplot2::theme(
+#         plot.title.position = 'plot',
+#         plot.title = ggplot2::element_text(face = 'bold'),
+#         strip.text = ggplot2::element_text(color = "white"),
+#         axis.title.y = ggtext::element_markdown(),
+#         # legend.position = "none"
+#     ) +
+#     ggplot2::labs(
+#         # title = "In ",
+#         subtitle = "2026 season",
+#         caption = "Data from The Athletic. Chart created by Akshay Easwaran (@akeaswaran.me).",
+#         x = "Gini Coefficient of NIL Budget",
+#         y = 'Gini Coefficient of Conference Wins',
+#         color = "Conference"
+#     )
 
 # valid_team_seasons %>%
 #     dplyr::group_by(season, team_conference) %>%

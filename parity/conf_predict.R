@@ -5,7 +5,7 @@ library(dplyr)
 data_dir <- file.path("./data")
 if (!dir.exists(data_dir)) dir.create(data_dir)
 
-recent_dir <- file.path("./data", Sys.Date())
+recent_dir <- file.path("./data", "2026-12-31")
 if (!dir.exists(recent_dir)) dir.create(recent_dir)
 
 data_weekly = readRDS(file.path(recent_dir, "data_weekly.RDS"))
@@ -22,7 +22,12 @@ data_weekly = readRDS(file.path(recent_dir, "data_weekly.RDS"))
 #     dplyr::ungroup()
 
 shuffled_resampled_weekly = data_weekly %>%
+    dplyr::filter(conference_game == T & team_conference != "FBS Independents") %>%
     dplyr::group_by(season, team_id) %>%
+    dplyr::arrange(sample_week) %>%
+    dplyr::mutate(
+        sample_week = dplyr::row_number()
+    ) %>%
     dplyr::group_map(function(df, y) {
         purrr::map(
             seq_len(50),
@@ -84,6 +89,8 @@ data_shuffled = shuffled_resampled_weekly %>%
         team_group,
         team_tier,
         matchup_quality,
+        matchup_quality_pctl,
+        # budget_matchup,
 
         # metrics
         TEPA_margin,
@@ -101,7 +108,8 @@ data_shuffled = shuffled_resampled_weekly %>%
         team_future_pointsgame_margin,
         team_future_pts_ratio,
         team_future_win_pct
-    )
+    ) %>%
+    dplyr::filter(sample_week <= 9)
 
 metrics = c(
     "TEPA_margin",
@@ -138,6 +146,7 @@ summary_info = purrr::map2(
         data_shuffled %>%
             dplyr::group_by(sample_week) %>%
             dplyr::summarize(
+                count = dplyr::n(),
                 corr = generate_corr(dplyr::cur_data(), .x, .y)
             ) %>%
             dplyr::ungroup() %>%
@@ -177,7 +186,7 @@ overall = summary_info %>%
     ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = metric_title, color = metric_title), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
-    ggplot2::scale_x_continuous(breaks = 1:12) +
+    ggplot2::scale_x_continuous(breaks = 1:9) +
     hrbrthemes::theme_modern_rc() +
     ggplot2::theme(
         plot.title.position = 'plot',
@@ -201,6 +210,7 @@ conference_info = purrr::map2(
         data_shuffled %>%
             dplyr::group_by(sample_week, team_conference) %>%
             dplyr::summarize(
+                count = dplyr::n(),
                 corr = generate_corr(dplyr::cur_data(), .x, .y)
             ) %>%
             dplyr::ungroup() %>%
@@ -240,7 +250,7 @@ by_conference = conference_info %>%
     ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = team_conference, color = team_conference), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
-    ggplot2::scale_x_continuous(breaks = 1:12) +
+    ggplot2::scale_x_continuous(breaks = 1:9) +
     hrbrthemes::theme_modern_rc() +
     ggplot2::theme(
         plot.title.position = 'plot',
@@ -303,7 +313,7 @@ by_grouping = grouping_info %>%
     ggplot2::geom_hline(ggplot2::aes(yintercept = max_corr, group = team_group, color = team_group), linetype = "dashed", alpha = 0.5, linewidth = 0.5) +
     ggplot2::geom_line() +
     ggplot2::lims(y = c(0, 1)) +
-    ggplot2::scale_x_continuous(breaks = 1:12) +
+    ggplot2::scale_x_continuous(breaks = 1:9) +
     hrbrthemes::theme_modern_rc() +
     ggplot2::theme(
         plot.title.position = 'plot',

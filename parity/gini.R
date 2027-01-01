@@ -5,7 +5,7 @@ library(dplyr)
 
 
 ### Gini
-
+budget_data <- read.csv("./data/athletic_nil_budgets_cleaned.csv")
 data_schedules <- cfbfastR::load_cfb_schedules(2001:2026)
 valid_games <- data_schedules %>%
     dplyr::filter(
@@ -27,6 +27,7 @@ valid_team_games = valid_games %>%
         away_point_diff = away_points - home_points
     ) %>%
     nflreadr::clean_homeaway() %>%
+    dplyr::left_join(budget_data %>% dplyr::select(season, team_id, team_budget = budget_mid), by = c("season", "team_id")) %>%
     dplyr::mutate(
         team_group = dplyr::case_when(
             (team_conference %in% c("ACC", "SEC", "Big Ten", "Big 12", "Pac-10") | team %in% c("Notre Dame")) ~ "P4/5",
@@ -412,6 +413,54 @@ conf_data %>%
         title = "A stratified conference generally leads to a more predictable conference.",
         subtitle = "FBS vs FBS regular season games only, 2014-2026 (minus 2020 COVID season).",
         caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Chart created by Akshay Easwaran (@akeaswaran.me).",
+        x = 'Gini Coefficient of Conference Wins',
+        y = "Max Coefficient of Determination (R<sup>2</sup>)",
+    )
+
+## budget gini
+conf_data = valid_team_seasons %>%
+    dplyr::filter(season >= 2026) %>%
+    dplyr::group_by(team_conference) %>%
+    dplyr::summarise(
+        budget_gini = DescTools::Gini(team_budget),
+    ) %>%
+    dplyr::ungroup() %>%
+    dplyr::inner_join(
+        conference_info %>%
+            dplyr::filter(target == "team_future_win_pct" & metric == "pointsgame_margin") %>%
+            dplyr::group_by(team_conference) %>%
+            dplyr::summarise(
+                corr = max(corr)
+            ) %>%
+            dplyr::ungroup(),
+        by = "team_conference"
+    ) %>%
+    dplyr::filter(team_conference != "FBS Independents" & !is.na(budget_gini))
+
+conf_model = lm(corr ~ budget_gini, data = conf_data)
+f <- summary(conf_model)$fstatistic
+p_val <- pf(f[1],f[2],f[3],lower.tail=F)
+attributes(p_val) <- NULL
+
+conf_data %>%
+    ggplot2::ggplot(ggplot2::aes(x = budget_gini, y = corr, color = team_conference, label = team_conference, group = "all")) +
+    ggplot2::geom_point() +
+    ggplot2::geom_text() +
+    ggplot2::geom_smooth(method = "lm") +
+    ggplot2::annotate("text", x = 0.195, y = 0.45, label = paste0("R^2: ", round(summary(conf_model)$r.squared, 2)), color = "#e0e0e0", parse = T, hjust = 1) +
+    ggplot2::annotate("text", x = 0.195, y = 0.4375, label = paste0("p: ", round(p_val, 5)), color = "#e0e0e0", hjust = 1) +
+    hrbrthemes::theme_modern_rc() +
+    ggplot2::theme(
+        plot.title.position = 'plot',
+        plot.title = ggtext::element_markdown(face = 'bold'),
+        strip.text = ggplot2::element_text(color = "white"),
+        axis.title.y = ggtext::element_markdown(),
+        legend.position = "none"
+    ) +
+    ggplot2::labs(
+        title = "In 2026, budget disparity had a mixed effect on predictiveness.",
+        subtitle = "Power 4 games only.",
+        caption = "Data from cfbfastR, ESPN, and collegefootballdata.com, resampled 50 times per team-season. Budget information from The Athletic. Chart created by Akshay Easwaran (@akeaswaran.me).",
         x = 'Gini Coefficient of Conference Wins',
         y = "Max Coefficient of Determination (R<sup>2</sup>)",
     )
